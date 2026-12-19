@@ -503,7 +503,7 @@ function rowHeader(row,ck,isCollapsed,cells,kids){
     var st=STATUSES[statusIndex(laneOf(e.id)||'to-do')];
     head.append(typeIcon('epic'),h('span',{class:'tid',text:e.id}),
       h('button',{class:'etitle',type:'button',onclick:function(){openEditor(e.id)}},e.title||'Untitled'),
-      e.example?h('span',{class:'ex',text:'example'}):null,
+      e.example?h('span',{class:'ex',text:'example'}):'',
       h('span',{class:'spill',style:'--sc:'+st.c,title:'Epic status'},h('span',{class:'dot'}),st.label));
   }else{
     head.append(h('span',{class:'etitle',text:'No epic'}));
