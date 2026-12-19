@@ -10,6 +10,11 @@ var STATUSES=[{key:'to-do',label:'To-do',c:'var(--s-todo)'},{key:'in-progress',l
 var TYPES=['epic','story','task','defect'];
 var TYPE_LABEL={epic:'Epic',story:'Story',task:'Task',defect:'Defect'};
 var TEAM_COLORS=['#1D7FDB','#7A4BD8','#2E9A63','#CC8400','#D6453A','#0E98A6','#C2477F','#6B7A90'];
+/* One team per product. Added on first run, and once to an existing store that does not have them yet. */
+var PRODUCT_TEAMS=[
+  {id:'team-hobbycards',name:'HobbyCards',color:5},
+  {id:'team-probation',name:'Probation',color:3}
+];
 var ICONS={
   epic:'<path d="M9.2 1.5 3.2 9h4.2l-.6 5.5 6-7.5H8.6z" fill="currentColor"/>',
   story:'<path d="M4.5 2h7a.5.5 0 0 1 .5.5V14l-4-2.8L4 14V2.5a.5.5 0 0 1 .5-.5z" fill="currentColor"/>',
@@ -55,6 +60,7 @@ function loadStore(){
   if(storageOk){try{s=JSON.parse(localStorage.getItem(STORE_KEY)||'null')}catch(e){s=null}}
   if(!s||typeof s!=='object'||!Array.isArray(s.teams))return seedStore();
   s.version=1;
+  if(!s.productTeamsAdded){addProductTeams(s);s.productTeamsAdded=true}
   s.boards=s.boards&&typeof s.boards==='object'?s.boards:{};
   s.teams=s.teams.filter(function(t){return t&&t.id&&typeof t.name==='string'});
   s.teams.forEach(function(t,i){
@@ -123,6 +129,17 @@ function deleteTeam(id){
   saveStore();loadBoard();render();
   toast('Deleted '+name+' and its board.');
 }
+/* Put the product teams first, skipping any whose name is already taken. Their boards start empty. */
+function addProductTeams(s){
+  s.boards=s.boards&&typeof s.boards==='object'?s.boards:{};
+  var add=PRODUCT_TEAMS.filter(function(p){
+    return !s.teams.some(function(t){return t&&(t.id===p.id||String(t.name).trim().toLowerCase()===p.name.toLowerCase())});
+  }).map(function(p){
+    s.boards[p.id]={tickets:[],lanes:emptyLanes()};
+    return {id:p.id,name:p.name,color:p.color,product:true,createdAt:new Date().toISOString()};
+  });
+  s.teams=add.concat(s.teams);
+}
 function seedStore(){
   var now=Date.now();
   function ago(h){return new Date(now-h*3600e3).toISOString()}
@@ -130,6 +147,8 @@ function seedStore(){
   var product={id:'team-product',name:'Product team',color:0,createdAt:ago(72)};
   var platform={id:'team-platform',name:'Platform team',color:1,createdAt:ago(70)};
   var s={version:1,activeTeamId:product.id,teams:[product,platform],boards:{}};
+  addProductTeams(s);s.productTeamsAdded=true;
+  s.activeTeamId=PRODUCT_TEAMS[0].id;
   s.boards[product.id]={
     tickets:[
       tk('KAN-1','epic','Onboarding flow',{description:'Help a new team set up its board in the first five minutes.',updatedAt:ago(30)}),

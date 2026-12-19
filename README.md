@@ -6,6 +6,7 @@ Each board works like the original Ticket Board: four columns (To-do, In-Progres
 
 ## Features
 
+- **Product teams**: the app comes with a team for each product, **HobbyCards** and **Probation**, each with an empty board, listed above two example teams. Browsers that already had saved teams get the product teams added once, on the next visit.
 - **Teams**: create, rename, recolour and delete teams from the sidebar. Switching teams switches the board.
 - **One board per team**: each team's tickets, columns and ticket numbers (`KAN-1`, `KAN-2`, …) are separate.
 - **Epics as rows**: stories, tasks and defects are grouped under their epic. Rows show progress and cost totals and can be collapsed.
