@@ -11,6 +11,8 @@ var TYPES=['epic','story','task','defect'];
 var TYPE_LABEL={epic:'Epic',story:'Story',task:'Task',defect:'Defect'};
 var TEAM_COLORS=['#1D7FDB','#7A4BD8','#2E9A63','#CC8400','#D6453A','#0E98A6','#C2477F','#6B7A90'];
 /* One team per product. Added on first run, and once to an existing store that does not have them yet. */
+/* Sample teams created by earlier versions; see removeSampleTeams. */
+var SAMPLE_TEAM_IDS=['team-product','team-platform'];
 var PRODUCT_TEAMS=[
   {id:'team-hobbycards',name:'HobbyCards',color:5},
   {id:'team-probation',name:'Probation',color:3}
@@ -60,8 +62,9 @@ function loadStore(){
   if(storageOk){try{s=JSON.parse(localStorage.getItem(STORE_KEY)||'null')}catch(e){s=null}}
   if(!s||typeof s!=='object'||!Array.isArray(s.teams))return seedStore();
   s.version=1;
-  if(!s.productTeamsAdded){addProductTeams(s);s.productTeamsAdded=true}
   s.boards=s.boards&&typeof s.boards==='object'?s.boards:{};
+  if(!s.productTeamsAdded){addProductTeams(s);s.productTeamsAdded=true}
+  if(!s.sampleTeamsRemoved){removeSampleTeams(s);s.sampleTeamsRemoved=true}
   s.teams=s.teams.filter(function(t){return t&&t.id&&typeof t.name==='string'});
   s.teams.forEach(function(t,i){
     if(!s.boards[t.id])s.boards[t.id]={tickets:[],lanes:emptyLanes()};
@@ -140,37 +143,22 @@ function addProductTeams(s){
   });
   s.teams=add.concat(s.teams);
 }
+/* The sample teams earlier versions created. Removed from a browser that still has them untouched
+   (only example tickets on their boards); a sample team someone added real tickets to is kept. */
+function removeSampleTeams(s){
+  s.teams=s.teams.filter(function(t){
+    if(!t||SAMPLE_TEAM_IDS.indexOf(t.id)<0)return true;
+    var b=s.boards[t.id],tickets=b&&Array.isArray(b.tickets)?b.tickets:[];
+    if(tickets.some(function(x){return !(x&&x.example)}))return true;
+    delete s.boards[t.id];
+    return false;
+  });
+}
+/* First run: just the product teams, with empty boards. */
 function seedStore(){
-  var now=Date.now();
-  function ago(h){return new Date(now-h*3600e3).toISOString()}
-  function tk(id,type,title,extra){return Object.assign({id:id,type:type,title:title,description:'',acceptanceCriteria:[],comments:[],cost:{usd:0,tokens:0},parent:'',updatedAt:ago(2),example:true},extra||{})}
-  var product={id:'team-product',name:'Product team',color:0,createdAt:ago(72)};
-  var platform={id:'team-platform',name:'Platform team',color:1,createdAt:ago(70)};
-  var s={version:1,activeTeamId:product.id,teams:[product,platform],boards:{}};
-  addProductTeams(s);s.productTeamsAdded=true;
+  var s={version:1,activeTeamId:null,teams:[],boards:{},productTeamsAdded:true,sampleTeamsRemoved:true};
+  addProductTeams(s);
   s.activeTeamId=PRODUCT_TEAMS[0].id;
-  s.boards[product.id]={
-    tickets:[
-      tk('KAN-1','epic','Onboarding flow',{description:'Help a new team set up its board in the first five minutes.',updatedAt:ago(30)}),
-      tk('KAN-2','story','Welcome screen explains the board',{parent:'KAN-1',description:'A first-time visitor sees what columns and ticket types mean.',
-        acceptanceCriteria:[{text:'Shows the four columns with one line each',done:true},{text:'Can be dismissed and does not come back',done:false}],
-        cost:{usd:1.2,tokens:42000},updatedAt:ago(5)}),
-      tk('KAN-3','task','Write copy for the empty board',{parent:'KAN-2',cost:{usd:0.35,tokens:11800},updatedAt:ago(26),
-        comments:[{author:'Sam',text:'Kept it to two sentences so it fits on a phone.',at:ago(26)}]}),
-      tk('KAN-4','defect','Search ignores ticket descriptions',{description:'Searching for a word that only appears in a description finds nothing.',updatedAt:ago(1)}),
-      tk('KAN-5','task','Add keyboard shortcuts help',{updatedAt:ago(50)})
-    ],
-    lanes:{'to-do':['KAN-4','KAN-5'],'in-progress':['KAN-1'],'in-test':['KAN-2'],'done':['KAN-3']}
-  };
-  s.boards[platform.id]={
-    tickets:[
-      tk('KAN-1','epic','Nightly backups',{description:'Every board is backed up once a night and can be restored.',updatedAt:ago(40)}),
-      tk('KAN-2','story','Backups run every night',{parent:'KAN-1',acceptanceCriteria:[{text:'A backup exists for each of the last seven nights',done:false}],updatedAt:ago(3)}),
-      tk('KAN-3','task','Restore drill',{parent:'KAN-2',updatedAt:ago(8)}),
-      tk('KAN-4','task','Set up deploy previews',{cost:{usd:2.4,tokens:96000},updatedAt:ago(12)})
-    ],
-    lanes:{'to-do':['KAN-3'],'in-progress':['KAN-2','KAN-4'],'in-test':[],'done':[]}
-  };
   return s;
 }
 

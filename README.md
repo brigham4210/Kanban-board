@@ -6,7 +6,7 @@ Each board works like the original Ticket Board: four columns (To-do, In-Progres
 
 ## Features
 
-- **Product teams**: the app comes with a team for each product, **HobbyCards** and **Probation**, each with an empty board, listed above two example teams. Browsers that already had saved teams get the product teams added once, on the next visit.
+- **Product teams**: the app comes with a team for each product, **HobbyCards** and **Probation**, each starting with an empty board. Browsers that already had saved teams get the product teams added once, on the next visit, and lose the sample teams from earlier versions unless someone added real tickets to them.
 - **Teams**: create, rename, recolour and delete teams from the sidebar. Switching teams switches the board.
 - **One board per team**: each team's tickets, columns and ticket numbers (`KAN-1`, `KAN-2`, …) are separate.
 - **Epics as rows**: stories, tasks and defects are grouped under their epic. Rows show progress and cost totals and can be collapsed.
@@ -49,7 +49,7 @@ One team's board (same shape as the original artifact's export):
 
 ```json
 {
-  "team": "Product team",
+  "team": "HobbyCards",
   "to-do": [{ "id": "KAN-1", "type": "story", "title": "…" }],
   "in-progress": [],
   "in-test": [],
@@ -64,7 +64,7 @@ All teams:
   "app": "kanban-board",
   "version": 1,
   "teams": [
-    { "name": "Product team", "color": 0, "board": { "to-do": [], "in-progress": [], "in-test": [], "done": [] } }
+    { "name": "HobbyCards", "color": 0, "board": { "to-do": [], "in-progress": [], "in-test": [], "done": [] } }
   ]
 }
 ```
