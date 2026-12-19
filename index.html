@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kanban board</title>
+<meta name="description" content="A Kanban board for every team: each team has its own board of epics, stories, tasks and defects.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316202E'/%3E%3Crect x='7' y='8' width='5' height='16' rx='1.5' fill='%23fff'/%3E%3Crect x='13.5' y='8' width='5' height='10' rx='1.5' fill='%23fff'/%3E%3Crect x='20' y='8' width='5' height='13' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="teams" aria-label="Teams">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><rect x="2" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="6.5" y="3" width="3" height="6" rx="1" fill="currentColor"/><rect x="11" y="3" width="3" height="8" rx="1" fill="currentColor"/></svg></span>
+      Kanban board
+    </div>
+    <div class="teams-h"><h2>Teams</h2><span class="count" id="teamCount">0</span></div>
+    <nav class="team-list" id="teamList" aria-label="Choose a team"></nav>
+    <button class="btn" id="newTeamBtn" type="button">New team</button>
+    <div class="teams-f">
+      <button class="btn ghost small" id="themeBtn" type="button">Theme: System</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div>
+        <div class="eyebrow" id="eyebrow"><span class="tdot" id="teamDot"></span><span>Team board</span></div>
+        <h1 id="teamName">Kanban board</h1>
+        <div class="sub" id="summary">0 tickets · $0.00 · 0 tokens</div>
+      </div>
+      <div class="actions">
+        <button class="btn ghost" id="clearEx" type="button" hidden>Remove examples</button>
+        <button class="btn" id="teamSettingsBtn" type="button">Team settings</button>
+        <button class="btn" id="jsonBtn" type="button">JSON</button>
+        <button class="btn primary" id="newBtn" type="button">New ticket</button>
+      </div>
+    </header>
+
+    <div class="tools" id="tools">
+      <div class="chips" id="chips" role="group" aria-label="Filter by type"></div>
+      <input class="search" id="search" type="search" placeholder="Search ID, title, description" aria-label="Search tickets">
+      <button class="btn ghost" id="collapseBtn" type="button" hidden>Collapse all</button>
+    </div>
+
+    <p class="note" id="note" role="status"></p>
+    <div id="emptyBox"></div>
+    <main class="board" id="board" aria-label="Board"></main>
+  </div>
+</div>
+<div id="layer"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+# Kanban board
+
+A Kanban board for every team. The app holds all your teams, and each team has exactly one board of its own.
+
+Each board works like the original Ticket Board: four columns (To-do, In-Progress, In-test, Done), tickets of four types (Epic, Story, Task, Defect), and drag and drop between columns.
+
+## Features
+
+- **Teams**: create, rename, recolour and delete teams from the sidebar. Switching teams switches the board.
+- **One board per team**: each team's tickets, columns and ticket numbers (`KAN-1`, `KAN-2`, …) are separate.
+- **Epics as rows**: stories, tasks and defects are grouped under their epic. Rows show progress and cost totals and can be collapsed.
+- **Tickets** have a title, description, acceptance criteria you can tick off, comments, a parent, and a cost in US dollars and tokens that rolls up to parents.
+- **Drag and drop** cards within an epic row, or use the ‹ › buttons on each card (works with the keyboard too).
+- **Filter** by ticket type and **search** by ID, title or description.
+- **Export and import JSON** for one team's board or for all teams. A board exported from the original Ticket Board artifact imports straight into a team.
+- Light and dark themes (follows your system, or choose one in the sidebar).
+
+## Run it
+
+It is plain HTML, CSS and JavaScript with no build step and no dependencies.
+
+Open `index.html` in a browser, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+then go to <http://localhost:8000>.
+
+## Where the data lives
+
+Everything is saved in your browser's local storage, on your own machine. Nothing is sent to a server. That means:
+
+- Each browser (and each device) has its own copy of the teams.
+- Clearing site data in the browser deletes the teams. Use **JSON → All teams → Download .json** to keep a backup, and **Import file…** to restore it or move it to another browser.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | Page layout: teams sidebar, toolbar, board |
+| `styles.css` | Colours, layout, light and dark themes |
+| `app.js` | Teams, boards, tickets, drag and drop, JSON export and import |
+
+## JSON formats
+
+One team's board (same shape as the original artifact's export):
+
+```json
+{
+  "team": "Product team",
+  "to-do": [{ "id": "KAN-1", "type": "story", "title": "…" }],
+  "in-progress": [],
+  "in-test": [],
+  "done": []
+}
+```
+
+All teams:
+
+```json
+{
+  "app": "kanban-board",
+  "version": 1,
+  "teams": [
+    { "name": "Product team", "color": 0, "board": { "to-do": [], "in-progress": [], "in-test": [], "done": [] } }
+  ]
+}
+```
+
+Importing a teams file matches teams by name (creating any that are missing) and replaces tickets that have the same ID.
