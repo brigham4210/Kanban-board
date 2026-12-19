@@ -9,6 +9,15 @@ var AUTHOR_KEY='kanban-board.author';
 var STATUSES=[{key:'to-do',label:'To-do',c:'var(--s-todo)'},{key:'in-progress',label:'In-Progress',c:'var(--s-progress)'},{key:'in-test',label:'In-test',c:'var(--s-test)'},{key:'done',label:'Done',c:'var(--s-done)'}];
 var TYPES=['epic','story','task','defect'];
 var TYPE_LABEL={epic:'Epic',story:'Story',task:'Task',defect:'Defect'};
+/* Who a ticket is assigned to: one of the engineering roles, or '' for unassigned. */
+var ROLES=[
+  {key:'software-engineer',label:'Software engineer'},
+  {key:'platform-engineer',label:'Platform engineer'},
+  {key:'security-engineer',label:'Security engineer'},
+  {key:'data-engineer',label:'Data engineer'},
+  {key:'quality-assurance-engineer',label:'Quality assurance engineer'}
+];
+var ROLE_LABEL={};ROLES.forEach(function(r){ROLE_LABEL[r.key]=r.label});
 var TEAM_COLORS=['#1D7FDB','#7A4BD8','#2E9A63','#CC8400','#D6453A','#0E98A6','#C2477F','#6B7A90'];
 /* One team per product. Added on first run, and once to an existing store that does not have them yet. */
 /* Sample teams created by earlier versions; see removeSampleTeams. */
@@ -32,7 +41,7 @@ var PROPS={value:1,checked:1,disabled:1,draggable:1,selected:1,readOnly:1,hidden
    and state.lanes (per column, the ordered list of ticket IDs). A ticket's column is the lane that lists it. */
 var storageOk=testStorage();
 var store=loadStore();
-var state={tickets:new Map(),lanes:emptyLanes(),type:'all',q:'',lastFocus:null,dragId:null,dragRow:null,collapsedAll:loadCollapsed()};
+var state={tickets:new Map(),lanes:emptyLanes(),type:'all',who:'all',q:'',lastFocus:null,dragId:null,dragRow:null,collapsedAll:loadCollapsed()};
 var toastTimer=null;
 var dropline=null;
 
@@ -104,8 +113,9 @@ function nextColor(){
   return best;
 }
 function resetView(){
-  state.type='all';state.q='';
+  state.type='all';state.who='all';state.q='';
   var s=$('search');if(s)s.value='';
+  var w=$('assigneeFilter');if(w)w.value='all';
 }
 function switchTeam(id){
   if(id===store.activeTeamId||!team(id))return;
@@ -187,6 +197,11 @@ function h(tag,props){
   return el;
 }
 function $(id){return document.getElementById(id)}
+function personIcon(){
+  var s=h('span',{class:'picon','aria-hidden':'true'});
+  s.innerHTML='<svg viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="5.2" r="2.8" fill="currentColor"/><path d="M2.6 14c.4-3 2.6-4.8 5.4-4.8s5 1.8 5.4 4.8z" fill="currentColor"/></svg>';
+  return s;
+}
 function typeIcon(type){
   var s=h('span',{class:'ticon t-'+type,title:TYPE_LABEL[type]});
   s.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'+ICONS[type]+'</svg>';
@@ -250,6 +265,7 @@ function normalize(d,fallbackId){
     comments:comments,
     cost:{usd:num(d.cost&&d.cost.usd),tokens:num(d.cost&&d.cost.tokens)},
     parent:d.parent?String(d.parent):'',
+    assignee:roleKeyFrom(d.assignee),
     updatedAt:typeof d.updatedAt==='string'?d.updatedAt:''
   };
   if(d.example)t.example=true;
@@ -353,13 +369,23 @@ function renderTeams(){
 
 /* ---------- board ---------- */
 function visible(t){
+  return passes(t)&&matchQ(t);
+}
+/* Type and assignee filters (search is separate, so an epic that matches the search shows all its tickets). */
+function passes(t){
   if(state.type!=='all'&&t.type!==state.type)return false;
-  return matchQ(t);
+  if(state.who!=='all'&&(t.assignee||'none')!==state.who)return false;
+  return true;
+}
+/* Accept a role key or its label ("Quality assurance engineer"); anything else means unassigned. */
+function roleKeyFrom(v){
+  var k=String(v||'').trim().toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-+|-+$/g,'');
+  return ROLE_LABEL[k]?k:'';
 }
 function matchQ(t){
   var q=state.q.trim().toLowerCase();
   if(!q)return true;
-  return (t.id+' '+t.title+' '+t.description).toLowerCase().indexOf(q)>=0;
+  return (t.id+' '+t.title+' '+t.description+' '+(ROLE_LABEL[t.assignee]||'')).toLowerCase().indexOf(q)>=0;
 }
 function renderChips(all){
   var counts={all:all.length};
@@ -384,6 +410,7 @@ function card(t,laneKey,kids){
     t.example?h('span',{class:'ex',text:'example'}):null,
     parent&&parent.type!=='epic'?h('span',{class:'pchip',title:'Parent: '+parent.title,text:'↑ '+parent.id}):null));
   el.append(h('p',{class:'ctitle',text:t.title||'Untitled'}));
+  if(t.assignee)el.append(h('div',{class:'asg',title:'Assignee'},personIcon(),ROLE_LABEL[t.assignee]));
   var meta=h('div',{class:'meta'});
   if(t.acceptanceCriteria.length){
     var done=t.acceptanceCriteria.filter(function(a){return a.done}).length;
@@ -549,7 +576,7 @@ function render(){
   var rows=epics.map(function(e){return {key:e.id,epic:e,items:byRow.get(e.id)||[]}});
   if(byRow.has(''))rows.push({key:'',epic:null,items:byRow.get('')});
   var headerless=!epics.length;
-  var filterActive=state.type!=='all'||state.q.trim()!=='';
+  var filterActive=state.type!=='all'||state.who!=='all'||state.q.trim()!=='';
   var col=collapsed();
 
   rows.forEach(function(row){
@@ -561,7 +588,7 @@ function render(){
       state.lanes[s.key].forEach(function(id){
         if(!ids.has(id))return;
         var t=state.tickets.get(id);
-        if(t&&(state.type==='all'||t.type===state.type)&&(epicQ||matchQ(t))){cells[s.key].push(t);vis++}
+        if(t&&passes(t)&&(epicQ||matchQ(t))){cells[s.key].push(t);vis++}
       });
     });
     if(filterActive&&!vis&&!(row.epic&&visible(row.epic)))return;
@@ -733,6 +760,9 @@ function openEditor(id,presetType,presetParent){
     TYPES.map(function(k){return h('option',{value:k,selected:k===draft.type},TYPE_LABEL[k])}));
   var statusSel=h('select',{id:'f-status',onchange:function(e){lane=e.target.value}},
     STATUSES.map(function(s){return h('option',{value:s.key,selected:s.key===lane},s.label)}));
+  var assigneeSel=h('select',{id:'f-assignee',onchange:function(e){draft.assignee=e.target.value}},
+    h('option',{value:'',selected:!draft.assignee},'Unassigned'),
+    ROLES.map(function(r){return h('option',{value:r.key,selected:r.key===draft.assignee},r.label)}));
   var parentSel=h('select',{id:'f-parent',onchange:function(e){draft.parent=e.target.value}});
   function renderParent(){
     var cands=Array.from(state.tickets.values()).filter(function(x){return x.id!==draft.id&&canParent(draft.type,x.type)}).sort(byId);
@@ -778,6 +808,7 @@ function openEditor(id,presetType,presetParent){
         h('div',{class:'field'},h('span',{class:'lbl',text:'Team'}),h('div',{class:'row',style:'font-weight:600'},
           h('span',{class:'tdot',style:'--tc:'+teamColor(activeTeam())}),activeTeam().name)),
         field('Column','f-status',statusSel),
+        field('Assignee','f-assignee',assigneeSel),
         field('Type','f-type',typeSel),
         field('Parent','f-parent',parentSel),
         h('div',{class:'field'},h('span',{class:'lbl',text:'Cost'}),
@@ -971,6 +1002,13 @@ $('collapseBtn').addEventListener('click',function(){
   saveCollapsed();render();
 });
 $('search').addEventListener('input',function(e){state.q=e.target.value;render()});
+(function(){
+  var sel=$('assigneeFilter');
+  if(!sel)return;
+  sel.append(h('option',{value:'all'},'All assignees'),h('option',{value:'none'},'Unassigned'));
+  ROLES.forEach(function(r){sel.append(h('option',{value:r.key},r.label))});
+  sel.addEventListener('change',function(e){state.who=e.target.value;render()});
+})();
 (function(){
   var b=$('clearEx'),armed=false,timer=null;
   b.addEventListener('click',function(){

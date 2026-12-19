@@ -9,10 +9,11 @@ Each board works like the original Ticket Board: four columns (To-do, In-Progres
 - **Product teams**: the app comes with a team for each product, **HobbyCards** and **Probation**, each starting with an empty board. Browsers that already had saved teams get the product teams added once, on the next visit, and lose the sample teams from earlier versions unless someone added real tickets to them.
 - **Teams**: create, rename, recolour and delete teams from the sidebar. Switching teams switches the board.
 - **One board per team**: each team's tickets, columns and ticket numbers (`KAN-1`, `KAN-2`, …) are separate.
+- **Assignee**: each ticket can be assigned to an engineering role: software engineer, platform engineer, security engineer, data engineer or quality assurance engineer. Cards show the role, and you can filter the board by assignee or search by role name.
 - **Epics as rows**: stories, tasks and defects are grouped under their epic. Rows show progress and cost totals and can be collapsed.
 - **Tickets** have a title, description, acceptance criteria you can tick off, comments, a parent, and a cost in US dollars and tokens that rolls up to parents.
 - **Drag and drop** cards within an epic row, or use the ‹ › buttons on each card (works with the keyboard too).
-- **Filter** by ticket type and **search** by ID, title or description.
+- **Filter** by ticket type or assignee, and **search** by ID, title, description or assignee.
 - **Export and import JSON** for one team's board or for all teams. A board exported from the original Ticket Board artifact imports straight into a team.
 - Light and dark themes (follows your system, or choose one in the sidebar).
 
