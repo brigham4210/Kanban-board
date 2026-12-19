@@ -29,6 +29,23 @@ python3 -m http.server 8000
 
 then go to <http://localhost:8000>.
 
+## Desktop launcher (Linux)
+
+The app has an icon (`icons/`) and a web app manifest, so it can open in its own window. On Linux with Google Chrome, a launcher like this one opens it like an app (save it as `~/.local/share/applications/kanban-board.desktop` for the app menu, or on the Desktop and mark it trusted):
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Kanban board
+Exec=google-chrome --app=https://brigham4210.github.io/Kanban-board/
+Icon=/path/to/Kanban-board/icons/icon-512.png
+Terminal=false
+StartupWMClass=brigham4210.github.io__Kanban-board
+Categories=Office;ProjectManagement;
+```
+
+In Chrome you can also use the menu's **Cast, save and share → Install page as app**.
+
 ## Where the data lives
 
 Everything is saved in your browser's local storage, on your own machine. Nothing is sent to a server. That means:
@@ -43,6 +60,8 @@ Everything is saved in your browser's local storage, on your own machine. Nothin
 | `index.html` | Page layout: teams sidebar, toolbar, board |
 | `styles.css` | Colours, layout, light and dark themes |
 | `app.js` | Teams, boards, tickets, drag and drop, JSON export and import |
+| `icons/` | App icon: `icon.svg` and PNG sizes for the favicon, phones and the launcher |
+| `manifest.webmanifest` | Lets browsers open or install the app in its own window |
 
 ## JSON formats
 
