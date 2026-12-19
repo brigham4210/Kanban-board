@@ -164,6 +164,7 @@ button.etitle:hover{text-decoration:underline}
 .cbtn{padding:3px 9px;font-size:12px}
 .comment p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .composer-name{max-width:220px}
+.key-in{max-width:140px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em}
 .sheet-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 18px;border-top:1px solid var(--line)}
 .sheet-f .sp{flex:1}
 .err{color:var(--danger);font-size:13px}

@@ -8,7 +8,8 @@ Each board works like the original Ticket Board: four columns (To-do, In-Progres
 
 - **Product teams**: the app comes with a team for each product, **HobbyCards** and **Probation**, each starting with an empty board. Browsers that already had saved teams get the product teams added once, on the next visit, and lose the sample teams from earlier versions unless someone added real tickets to them.
 - **Teams**: create, rename, recolour and delete teams from the sidebar. Switching teams switches the board.
-- **One board per team**: each team's tickets, columns and ticket numbers (`KAN-1`, `KAN-2`, …) are separate.
+- **One board per team**: each team's tickets and columns are separate.
+- **Ticket numbers with the project's initials**: every team has a ticket prefix, and its tickets count up from it: `HOB-001`, `HOB-002` for HobbyCards, `PRO-001` for Probation. A new team gets the first three letters of its name; change it in **Team settings**. Changing a prefix doesn't renumber tickets that already exist.
 - **Assignee**: each ticket can be assigned to an engineering role: software engineer, platform engineer, security engineer, data engineer or quality assurance engineer. Cards show the role, and you can filter the board by assignee or search by role name.
 - **Epics as rows**: stories, tasks and defects are grouped under their epic. Rows show progress and cost totals and can be collapsed.
 - **Tickets** have a title, description, acceptance criteria you can tick off, comments, a parent, and a cost in US dollars and tokens that rolls up to parents.
@@ -70,7 +71,8 @@ One team's board (same shape as the original artifact's export):
 ```json
 {
   "team": "HobbyCards",
-  "to-do": [{ "id": "KAN-1", "type": "story", "title": "…" }],
+  "key": "HOB",
+  "to-do": [{ "id": "HOB-001", "type": "story", "title": "…", "assignee": "software-engineer" }],
   "in-progress": [],
   "in-test": [],
   "done": []
@@ -84,9 +86,9 @@ All teams:
   "app": "kanban-board",
   "version": 1,
   "teams": [
-    { "name": "HobbyCards", "color": 0, "board": { "to-do": [], "in-progress": [], "in-test": [], "done": [] } }
+    { "name": "HobbyCards", "key": "HOB", "color": 5, "board": { "to-do": [], "in-progress": [], "in-test": [], "done": [] } }
   ]
 }
 ```
 
-Importing a teams file matches teams by name (creating any that are missing) and replaces tickets that have the same ID.
+Importing a teams file matches teams by name (creating any that are missing, with the file's `key` as their prefix) and replaces tickets that have the same ID. Tick **Replace the boards I import into** to make each imported board take the place of what's there, for example to reload a fresh copy of every ticket.

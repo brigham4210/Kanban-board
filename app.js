@@ -19,12 +19,13 @@ var ROLES=[
 ];
 var ROLE_LABEL={};ROLES.forEach(function(r){ROLE_LABEL[r.key]=r.label});
 var TEAM_COLORS=['#1D7FDB','#7A4BD8','#2E9A63','#CC8400','#D6453A','#0E98A6','#C2477F','#6B7A90'];
-/* One team per product. Added on first run, and once to an existing store that does not have them yet. */
 /* Sample teams created by earlier versions; see removeSampleTeams. */
 var SAMPLE_TEAM_IDS=['team-product','team-platform'];
+/* One team per product. Added on first run, and once to an existing store that does not have them yet.
+   key is the team's ticket prefix: HobbyCards tickets are HOB-001, HOB-002 and so on. */
 var PRODUCT_TEAMS=[
-  {id:'team-hobbycards',name:'HobbyCards',color:5},
-  {id:'team-probation',name:'Probation',color:3}
+  {id:'team-hobbycards',name:'HobbyCards',color:5,key:'HOB'},
+  {id:'team-probation',name:'Probation',color:3,key:'PRO'}
 ];
 var ICONS={
   epic:'<path d="M9.2 1.5 3.2 9h4.2l-.6 5.5 6-7.5H8.6z" fill="currentColor"/>',
@@ -36,7 +37,7 @@ var PROPS={value:1,checked:1,disabled:1,draggable:1,selected:1,readOnly:1,hidden
 
 /* ---------- data model ----------
    store (saved in localStorage under STORE_KEY):
-     {version:1, activeTeamId, teams:[{id,name,color,createdAt}], boards:{<teamId>:{tickets:[...], lanes:{<status>:[ids]}}}}
+     {version:1, activeTeamId, teams:[{id,name,key,color,createdAt}], boards:{<teamId>:{tickets:[...], lanes:{<status>:[ids]}}}}
    Each team has exactly one board. The active team's board is loaded into state.tickets (ticket content by ID)
    and state.lanes (per column, the ordered list of ticket IDs). A ticket's column is the lane that lists it. */
 var storageOk=testStorage();
@@ -79,6 +80,7 @@ function loadStore(){
     if(!s.boards[t.id])s.boards[t.id]={tickets:[],lanes:emptyLanes()};
     if(typeof t.color!=='number'||!TEAM_COLORS[t.color])t.color=i%TEAM_COLORS.length;
   });
+  s.teams.forEach(function(t){if(!validKey(t.key)||keyTaken(s,t.key,t.id))t.key=suggestKey(s,t.name,t.id)});
   if(!s.teams.some(function(t){return t.id===s.activeTeamId}))s.activeTeamId=s.teams.length?s.teams[0].id:null;
   return s;
 }
@@ -106,6 +108,18 @@ function nameTaken(name,exceptId){
   var n=name.trim().toLowerCase();
   return store.teams.some(function(t){return t.id!==exceptId&&t.name.trim().toLowerCase()===n});
 }
+/* Ticket prefixes: 2 to 6 capital letters or digits, starting with a letter, one per team. */
+function validKey(k){return typeof k==='string'&&/^[A-Z][A-Z0-9]{1,5}$/.test(k)}
+function keyTaken(s,k,exceptId){return s.teams.some(function(t){return t&&t.id!==exceptId&&t.key===k})}
+/* The first three letters of the name (HobbyCards -> HOB), with a number added if another team has it. */
+function suggestKey(s,name,exceptId){
+  var base=String(name||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!/^[A-Z]/.test(base))base='T'+base;
+  base=base.length<2?(base+'XX').slice(0,2):base.slice(0,3);
+  var k=base,n=2;
+  while(keyTaken(s,k,exceptId))k=base+(n++);
+  return k;
+}
 function nextColor(){
   var used=TEAM_COLORS.map(function(){return 0});
   store.teams.forEach(function(t){used[t.color]=(used[t.color]||0)+1});
@@ -121,8 +135,9 @@ function switchTeam(id){
   if(id===store.activeTeamId||!team(id))return;
   store.activeTeamId=id;saveStore();resetView();loadBoard();render();
 }
-function createTeam(name,color){
+function createTeam(name,color,key){
   var t={id:uid(),name:name,color:typeof color==='number'?color:nextColor(),createdAt:new Date().toISOString()};
+  t.key=validKey(key)&&!keyTaken(store,key,t.id)?key:suggestKey(store,name,t.id);
   store.teams.push(t);
   store.boards[t.id]={tickets:[],lanes:emptyLanes()};
   return t;
@@ -149,7 +164,7 @@ function addProductTeams(s){
     return !s.teams.some(function(t){return t&&(t.id===p.id||String(t.name).trim().toLowerCase()===p.name.toLowerCase())});
   }).map(function(p){
     s.boards[p.id]={tickets:[],lanes:emptyLanes()};
-    return {id:p.id,name:p.name,color:p.color,product:true,createdAt:new Date().toISOString()};
+    return {id:p.id,name:p.name,key:keyTaken(s,p.key,p.id)?suggestKey(s,p.name,p.id):p.key,color:p.color,product:true,createdAt:new Date().toISOString()};
   });
   s.teams=add.concat(s.teams);
 }
@@ -271,11 +286,15 @@ function normalize(d,fallbackId){
   if(d.example)t.example=true;
   return t;
 }
-function maxKan(){
-  var max=0;state.tickets.forEach(function(t){var n=/^KAN-(\d+)$/.exec(t.id);if(n)max=Math.max(max,parseInt(n[1],10))});
+/* Ticket numbers are the team's prefix and a count of at least three digits: HOB-001, HOB-002 … HOB-1000. */
+function ticketPrefix(){var t=activeTeam();return t&&validKey(t.key)?t.key:'KAN'}
+function ticketId(n){return ticketPrefix()+'-'+(n<1000?('00'+n).slice(-3):String(n))}
+function maxNum(){
+  var re=new RegExp('^'+ticketPrefix()+'-(\\d+)$'),max=0;
+  state.tickets.forEach(function(t){var n=re.exec(t.id);if(n)max=Math.max(max,parseInt(n[1],10))});
   return max;
 }
-function nextId(){return 'KAN-'+(maxKan()+1)}
+function nextId(){return ticketId(maxNum()+1)}
 function canParent(child,parent){
   if(child==='epic')return false;
   if(child==='story')return parent==='epic';
@@ -535,6 +554,7 @@ function render(){
   var hasTeam=!!tm;
   $('teamName').textContent=hasTeam?tm.name:'Kanban board';
   $('teamDot').style.setProperty('--tc',hasTeam?teamColor(tm):'var(--muted)');
+  $('teamKey').textContent=hasTeam?'Team board · '+tm.key:'Team board';
   $('eyebrow').hidden=!hasTeam;
   document.title=hasTeam?tm.name+' · Kanban board':'Kanban board';
   $('tools').hidden=!hasTeam;
@@ -638,6 +658,17 @@ function openTeamSheet(t){
   var err=h('div',{class:'err',role:'alert'});
   var nameIn=h('input',{id:'team-name',type:'text',maxlength:'60',value:isNew?'':t.name,placeholder:'For example: Design team',
     onkeydown:function(e){if(e.key==='Enter'){e.preventDefault();save()}}});
+  var keyEdited=!isNew;
+  var keyIn=h('input',{id:'team-key',class:'key-in',type:'text',maxlength:'6',value:isNew?'':t.key,placeholder:'HOB',autocapitalize:'characters',spellcheck:'false',
+    oninput:function(e){keyEdited=true;var v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v!==e.target.value)e.target.value=v;renderKeyHint()},
+    onkeydown:function(e){if(e.key==='Enter'){e.preventDefault();save()}}});
+  var keyHint=h('div',{class:'roll',style:'margin:0'});
+  function renderKeyHint(){
+    var k=keyIn.value||'HOB';
+    keyHint.textContent='New tickets are numbered '+k+'-001, '+k+'-002 and so on.'+(isNew?'':' Changing it does not renumber tickets that already exist.');
+  }
+  nameIn.addEventListener('input',function(){if(!keyEdited){keyIn.value=nameIn.value.trim()?suggestKey(store,nameIn.value,null):'';renderKeyHint()}});
+  renderKeyHint();
   var sw=h('div',{class:'swatches',role:'group','aria-label':'Team colour'});
   function renderSwatches(){
     sw.replaceChildren();
@@ -651,15 +682,18 @@ function openTeamSheet(t){
     var name=nameIn.value.trim();
     if(!name){err.textContent='Give the team a name.';nameIn.focus();return}
     if(nameTaken(name,isNew?null:t.id)){err.textContent='Another team already has that name.';nameIn.focus();return}
+    var key=keyIn.value.trim()||suggestKey(store,name,isNew?null:t.id);
+    if(!validKey(key)){err.textContent='The ticket prefix needs 2 to 6 capital letters or digits, starting with a letter.';keyIn.focus();return}
+    if(keyTaken(store,key,isNew?null:t.id)){err.textContent='Another team already uses the prefix '+key+'.';keyIn.focus();return}
     if(isNew){
-      var nt=createTeam(name,color);
+      var nt=createTeam(name,color,key);
       store.activeTeamId=nt.id;resetView();saveStore();loadBoard();
       closeLayer();render();toast('Created '+name+'. Its board is empty and ready.');
     }else{
-      t.name=name;t.color=color;saveStore();closeLayer();render();
+      t.name=name;t.key=key;t.color=color;saveStore();closeLayer();render();
     }
   }
-  var body=h('div',{class:'col'},field('Team name','team-name',nameIn),h('div',{class:'field'},h('span',{class:'lbl',text:'Colour'}),sw));
+  var body=h('div',{class:'col'},field('Team name','team-name',nameIn),field('Ticket prefix','team-key',keyIn,keyHint),h('div',{class:'field'},h('span',{class:'lbl',text:'Colour'}),sw));
   if(!isNew){
     var b=store.boards[t.id]||{tickets:[]};
     var n=t.id===store.activeTeamId?state.tickets.size:(b.tickets||[]).length;
@@ -835,12 +869,12 @@ function boardExport(){
   });
   return out;
 }
-function teamExport(){return Object.assign({team:activeTeam().name},boardExport())}
+function teamExport(){return Object.assign({team:activeTeam().name,key:activeTeam().key},boardExport())}
 function allExport(){
   var keep=store.activeTeamId;
   var teams=store.teams.map(function(t){
     store.activeTeamId=t.id;loadBoard();
-    return {name:t.name,color:t.color,createdAt:t.createdAt,board:boardExport()};
+    return {name:t.name,key:t.key,color:t.color,createdAt:t.createdAt,board:boardExport()};
   });
   store.activeTeamId=keep;loadBoard();
   return {app:'kanban-board',version:1,exportedAt:new Date().toISOString(),teams:teams};
@@ -873,9 +907,9 @@ function applyEntries(entries){
     if(!id||!/^[A-Za-z0-9_.:@+~-]+$/.test(id)||id==='.'||id==='..')e.t.id='';
     if(e.t.id)used.add(e.t.id);
   });
-  var n=maxKan();
+  var n=maxNum();
   entries.forEach(function(e){
-    if(e.t&&!e.t.id){do{n++}while(used.has('KAN-'+n)||state.tickets.has('KAN-'+n));e.t.id='KAN-'+n;used.add(e.t.id)}
+    if(e.t&&!e.t.id){do{n++}while(used.has(ticketId(n))||state.tickets.has(ticketId(n)));e.t.id=ticketId(n);used.add(e.t.id)}
   });
   var l=cloneLanes(),count=0;
   entries.forEach(function(e){
@@ -888,12 +922,15 @@ function applyEntries(entries){
   state.lanes=l;
   return count;
 }
-function findOrCreateTeam(name,color){
+function findOrCreateTeam(name,color,key){
   var n=String(name||'').trim()||'Imported team';
   for(var i=0;i<store.teams.length;i++)if(store.teams[i].name.trim().toLowerCase()===n.toLowerCase())return {team:store.teams[i],created:false};
-  return {team:createTeam(n,typeof color==='number'&&TEAM_COLORS[color]?color:undefined),created:true};
+  return {team:createTeam(n,typeof color==='number'&&TEAM_COLORS[color]?color:undefined,key),created:true};
 }
-function importText(text,msg){
+/* Empty the active board before an import that replaces it. */
+function clearBoard(){state.tickets=new Map();state.lanes=emptyLanes()}
+/* replace: the imported boards take the place of the tickets already there, instead of adding to them. */
+function importText(text,msg,replace){
   var data;
   try{data=JSON.parse(text)}catch(e){msg.textContent='That is not valid JSON: '+e.message;return}
   if(data&&typeof data==='object'&&!Array.isArray(data)&&Array.isArray(data.teams)){
@@ -903,31 +940,33 @@ function importText(text,msg){
       if(!te||typeof te!=='object')continue;
       var entries=parseBoard(te.board||{});
       if(typeof entries==='string'){msg.textContent='Team "'+(te.name||i+1)+'": '+entries;return}
-      parsed.push({name:te.name,color:te.color,entries:entries});
+      parsed.push({name:te.name,color:te.color,key:te.key,entries:entries});
     }
     if(!parsed.length){msg.textContent='The teams list is empty.';return}
     var keep=store.activeTeamId,tickets=0,newTeams=0;
     parsed.forEach(function(p){
-      var r=findOrCreateTeam(p.name,p.color);
+      var r=findOrCreateTeam(p.name,p.color,p.key);
       if(r.created)newTeams++;
       store.activeTeamId=r.team.id;loadBoard();
+      if(replace)clearBoard();
       tickets+=applyEntries(p.entries);commit();
     });
     store.activeTeamId=keep&&team(keep)?keep:store.teams[0].id;
     saveStore();loadBoard();closeLayer();render();
-    toast('Imported '+plural(parsed.length,'team')+' ('+newTeams+' new) and '+plural(tickets,'ticket')+'.');
+    toast((replace?'Replaced the boards of ':'Imported ')+plural(parsed.length,'team')+' ('+newTeams+' new) with '+plural(tickets,'ticket')+'.');
     return;
   }
   var list=parseBoard(data);
   if(typeof list==='string'){msg.textContent=list;return}
   if(!list.some(function(e){return e.t||state.tickets.has(e.ref)})){msg.textContent='No tickets with a title were found.';return}
   if(!activeTeam()){
-    var r=findOrCreateTeam(data&&data.team);
+    var r=findOrCreateTeam(data&&data.team,undefined,data&&data.key);
     store.activeTeamId=r.team.id;loadBoard();
   }
+  if(replace)clearBoard();
   var count=applyEntries(list);
   commit();closeLayer();render();
-  toast('Imported '+plural(count,'ticket')+' into '+activeTeam().name+'.');
+  toast((replace?'Replaced '+activeTeam().name+"'s board with ":'Imported ')+plural(count,'ticket')+(replace?'.':' into '+activeTeam().name+'.'));
 }
 function download(filename,text){
   var url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
@@ -953,14 +992,17 @@ function openJson(){
       ?'This team\'s board, each column a list of tickets in board order. Importing a board adds its tickets to the team you are viewing and replaces any with the same ID.'
       :'Every team and its board. Importing a teams file adds each team to the matching team by name (or creates it) and replaces tickets with the same ID.';
   }
+  var replaceBox=h('input',{id:'json-replace',type:'checkbox'});
+  var replaceRow=h('label',{class:'acrow',for:'json-replace',style:'font-size:13px'},replaceBox,
+    'Replace the boards I import into, instead of adding to them (tickets not in the file are removed)');
   var file=h('input',{id:'json-file',type:'file',accept:'.json,application/json',hidden:true,onchange:function(e){
     var f=e.target.files&&e.target.files[0];if(!f)return;
-    var r=new FileReader();r.onload=function(){msg.textContent='';importText(String(r.result),msg)};r.onerror=function(){msg.textContent='Could not read that file.'};r.readAsText(f);
+    var r=new FileReader();r.onload=function(){msg.textContent='';importText(String(r.result),msg,replaceBox.checked)};r.onerror=function(){msg.textContent='Could not read that file.'};r.readAsText(f);
     e.target.value='';
   }});
   var sheet=h('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':'Export and import JSON'},
     sheetHead('Export and import JSON'),
-    h('div',{class:'sheet-b'},h('div',{class:'col'},scopeBox,desc,ta)),
+    h('div',{class:'sheet-b'},h('div',{class:'col'},scopeBox,desc,ta,replaceRow)),
     h('div',{class:'sheet-f'},
       h('button',{class:'btn',type:'button',onclick:function(){
         var p=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(ta.value):Promise.reject();
@@ -970,7 +1012,7 @@ function openJson(){
         download(scope==='team'?slug(activeTeam().name)+'-board.json':'kanban-teams.json',ta.value);
       }},'Download .json'),
       h('button',{class:'btn',type:'button',onclick:function(){file.click()}},'Import file…'),
-      h('button',{class:'btn primary',type:'button',onclick:function(){msg.textContent='';importText(ta.value,msg)}},'Import from text'),
+      h('button',{class:'btn primary',type:'button',onclick:function(){msg.textContent='';importText(ta.value,msg,replaceBox.checked)}},'Import from text'),
       file,msg));
   fill();
   showLayer(sheet,ta);
