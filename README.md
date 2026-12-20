@@ -47,6 +47,10 @@ Categories=Office;ProjectManagement;
 
 In Chrome you can also use the menu's **Cast, save and share → Install page as app**.
 
+## Loading tickets from a file next to the app
+
+If the app is served with a `tickets.json` teams file beside `index.html`, it loads that file on its own the first time, replacing the boards the file covers. When the file changes later (its `revision` or `exportedAt` differs), the app asks before loading it again. The public site has no such file, so nothing happens there. This is how a private local copy can open with tickets already in it, without putting them on GitHub.
+
 ## Where the data lives
 
 Everything is saved in your browser's local storage, on your own machine. Nothing is sent to a server. That means:

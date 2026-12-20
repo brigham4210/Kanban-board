@@ -1066,8 +1066,42 @@ window.addEventListener('storage',function(e){
   store=loadStore();loadBoard();render();
 });
 
+/* ---------- tickets file next to the app ----------
+   A copy served with a tickets.json beside it (the local desktop launcher does this; the public site has none)
+   loads that teams file: the first time on its own, and later, when the file has changed, once the user says so,
+   because loading it replaces the boards it covers. Its revision (or exportedAt) tells versions apart. */
+var SEED_FILE='tickets.json';
+function seedRevision(d){return String(d.revision||d.exportedAt||'')}
+function loadSeed(data,text){
+  var msg={textContent:''};
+  importText(text,msg,true);
+  if(msg.textContent){toast('Could not load '+SEED_FILE+': '+msg.textContent);return}
+  store.seedRevision=seedRevision(data);saveStore();
+  $('seedNote').hidden=true;
+}
+function checkSeedFile(){
+  if(location.protocol!=='http:'&&location.protocol!=='https:')return;
+  fetch(SEED_FILE,{cache:'no-store'}).then(function(r){return r.ok?r.text():null}).then(function(text){
+    if(!text)return;
+    var data;try{data=JSON.parse(text)}catch(e){return}
+    if(!data||typeof data!=='object'||!Array.isArray(data.teams))return;
+    var rev=seedRevision(data);
+    if(!rev||rev===store.seedRevision)return;
+    if(!store.seedRevision){loadSeed(data,text);return}
+    var box=$('seedNote');
+    box.replaceChildren(
+      h('div',{},h('h2',{text:'Newer tickets are available'}),
+        h('p',{text:'The tickets file has changed since you last loaded it. Loading it replaces the boards it covers, so changes you made to those boards here are lost.'})),
+      h('div',{class:'actions'},
+        h('button',{class:'btn',type:'button',onclick:function(){store.seedRevision=rev;saveStore();box.hidden=true}},'Not now'),
+        h('button',{class:'btn primary',type:'button',onclick:function(){loadSeed(data,text)}},'Load newer tickets')));
+    box.hidden=false;
+  }).catch(function(){});
+}
+
 applyTheme();
 saveStore();
 loadBoard();
 render();
+checkSeedFile();
 })();
